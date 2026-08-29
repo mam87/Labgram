@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LabGram — المختبرات في مكان واحد</title>
+
+<style>
+*{box-sizing:border-box}
+:root{
+ --blue:#2563eb;--dark:#172033;--gray:#64748b;
+ --light:#f5f7fb;--border:#e2e8f0;--white:#fff;
+}
+body{margin:0;background:var(--light);font-family:Arial,sans-serif;color:var(--dark)}
+button,input,textarea,select{font-family:inherit}
+button{cursor:pointer;border:0}
+.top{
+ position:sticky;top:0;z-index:20;background:#fff;
+ border-bottom:1px solid var(--border)
+}
+.nav{
+ max-width:1050px;margin:auto;height:64px;padding:0 16px;
+ display:flex;align-items:center;justify-content:space-between
+}
+.logo{font-size:24px;font-weight:800;color:var(--blue);cursor:pointer}
+.logo span{color:#06b6d4}
+.nav-actions{display:flex;gap:8px}
+.btn{
+ background:var(--blue);color:white;padding:9px 15px;
+ border-radius:8px;font-weight:bold
+}
+.btn.gray{background:#eef2f7;color:var(--dark)}
+.btn.danger{background:#fee2e2;color:#dc2626}
+
+.container{max-width:700px;margin:20px auto;padding:0 12px 80px}
+
+.card{
+ background:white;border:1px solid var(--border);
+ border-radius:12px;margin-bottom:16px;overflow:hidden
+}
+
+/* auth */
+.auth{
+ max-width:400px;margin:50px auto;background:#fff;
+ padding:30px;border:1px solid var(--border);border-radius:14px
+}
+.auth h1{text-align:center;margin-top:0}
+input,textarea,select{
+ width:100%;padding:11px;border:1px solid var(--border);
+ border-radius:8px;background:#fff;margin-bottom:10px
+}
+textarea{resize:vertical;min-height:80px}
+.auth .btn{width:100%}
+.error{color:#dc2626;font-size:13px;margin:5px 0 10px}
+
+/* create */
+.create{padding:15px}
+.create h3{margin-top:0}
+.preview{
+ width:100%;max-height:350px;object-fit:cover;
+ border-radius:10px;margin-bottom:10px;display:none
+}
+
+/* post */
+.post-head{
+ display:flex;align-items:center;gap:10px;padding:12px
+}
+.avatar{
+ width:42px;height:42px;border-radius:50%;
+ background:linear-gradient(135deg,#2563eb,#06b6d4);
+ color:white;display:flex;align-items:center;
+ justify-content:center;font-weight:bold
+}
+.user{font-weight:bold;cursor:pointer}
+.meta{font-size:12px;color:var(--gray)}
+.category{
+ margin-right:auto;background:#eff6ff;color:#2563eb;
+ padding:5px 9px;border-radius:20px;font-size:11px
+}
+.post-image{
+ width:100%;max-height:650px;object-fit:cover;display:block
+}
+.post-body{padding:12px}
+.actions{display:flex;gap:18px;margin-bottom:8px}
+.action{
+ background:none;font-size:20px;color:var(--dark)
+}
+.liked{color:#ef4444}
+.caption{line-height:1.6}
+.comments{border-top:1px solid var(--border);padding:12px}
+.comment{
+ font-size:13px;margin-bottom:8px
+}
+.comment b{margin-left:5px}
+.comment-form{display:flex;gap:8px}
+.comment-form input{margin:0}
+.comment-form button{color:var(--blue);background:none;font-weight:bold}
+
+/* profile */
+.profile{
+ background:#fff;border:1px solid var(--border);
+ border-radius:12px;padding:20px;margin-bottom:18px
+}
+.profile-top{display:flex;gap:18px;align-items:center}
+.big-avatar{
+ width:90px;height:90px;border-radius:50%;
+ background:linear-gradient(135deg,#2563eb,#06b6d4);
+ color:#fff;display:flex;align-items:center;
+ justify-content:center;font-size:30px;font-weight:bold
+}
+.stats{display:flex;gap:25px;margin-top:12px}
+.stats b{display:block}
+.bio{color:var(--gray);margin-top:8px}
+.grid{
+ display:grid;grid-template-columns:repeat(3,1fr);gap:4px
+}
+.grid img{width:100%;aspect-ratio:1;object-fit:cover;cursor:pointer}
+
+/* search */
+.search-box{margin-bottom:15px}
+.user-result{
+ background:#fff;border:1px solid var(--border);
+ border-radius:10px;padding:12px;
+ display:flex;align-items:center;gap:10px;margin-bottom:8px
+}
+.user-result .btn{margin-right:auto}
+
+.notification{
+ background:#fff;border:1px solid var(--border);
+ padding:14px;border-radius:10px;margin-bottom:8px
+}
+
+.empty{text-align:center;color:var(--gray);padding:50px 15px}
+
+.bottom{
+ position:fixed;bottom:0;left:0;right:0;background:#fff;
+ border-top:1px solid var(--border);z-index:30
+}
+.bottom-inner{
+ max-width:700px;margin:auto;display:flex;
+ justify-content:space-around;padding:8px
+}
+.bottom button{background:none;font-size:21px}
+.bottom small{display:block;font-size:9px}
+
+@media(max-width:600px){
+ .container{margin-top:10px}
+ .profile-top{align-items:flex-start}
+ .stats{gap:15px}
+ .category{display:none}
+}
+</style>
+</head>
+
+<body>
+
+<header class="top">
+ <div class="nav">
+   <div class="logo" onclick="go('feed')">Lab<span>Gram</span></div>
+   <div class="nav-actions" id="navActions"></div>
+ </div>
+</header>
+
+<main class="container" id="app"></main>
+
+<div class="bottom" id="bottom"></div>
+
+<script>
+/* =========================================================
+   LabGram V1
+   Demo social network for laboratory professionals
+========================================================= */
+
+const KEY="LABGRAM_V1";
+
+let db=JSON.parse(localStorage.getItem(KEY)||"null")||{
+ users:[
+  {
+   id:1,username:"lab_expert",
+   password:"1234",
+   bio:"Histopathology & IHC | Laboratory Professional",
+   followers:[2],following:[]
+  },
+  {
+   id:2,username:"micro_lab",
+   password:"1234",
+   bio:"Microbiology • Laboratory Education",
+   followers:[],following:[1]
+  },
+  {
+   id:3,username:"hematology_pro",
+   password:"1234",
+   bio:"Hematology | Medical Laboratory Science",
+   followers:[],following:[]
+  }
+ ],
+ posts:[
+  {
+   id:1,userId:1,
+   image:"https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=900&q=80",
+   caption:"A good laboratory starts with good quality control. 🧪",
+   category:"Histopathology",
+   likes:[2],
+   comments:[
+    {userId:2,text:"Excellent point!"},
+   ],
+   created:Date.now()-3600000
+  },
+  {
+   id:2,userId:2,
+   image:"https://images.unsplash.com/photo-1579154204601-01588f351e67?auto=format&fit=crop&w=900&q=80",
+   caption:"Laboratory professionals make a difference every day.",
+   category:"Microbiology",
+   likes:[],
+   comments:[],
+   created:Date.now()-7200000
+  }
+ ],
+ notifications:[]
+};
+
+let session=JSON.parse(localStorage.getItem("LABGRAM_SESSION")||"null");
+let route="feed";
+let param=null;
+
+function save(){
+ localStorage.setItem(KEY,JSON.stringify(db));
+}
+
+function current(){
+ return db.users.find(x=>x.id===session?.userId);
+}
+
+function user(id){
+ return db.users.find(x=>x.id===id);
+}
+
+function escape(s){
+ return String(s||"")
+ .replaceAll("&","&amp;")
+ .replaceAll("<","&lt;")
+ .replaceAll(">","&gt;")
+ .replaceAll('"',"&quot;");
+}
+
+function ago(t){
+ let d=Math.floor((Date.now()-t)/1000);
+ if(d<60)return"الآن";
+ if(d<3600)return Math.floor(d/60)+" د";
+ if(d<86400)return Math.floor(d/3600)+" س";
+ return Math.floor(d/86400)+" يوم";
+}
+
+function go(r,p=null){
+ route=r;
+ param=p;
+ render();
+ window.scrollTo(0,0);
+}
+
+/* ================= NAV ================= */
+
+function renderNav(){
+ let u=current();
+
+ if(!u){
+  document.getElementById("navActions").innerHTML=
+   `<button class="btn" onclick="go('login')">دخول</button>`;
+  document.getElementById("bottom").innerHTML="";
+  return;
+ }
+
+ document.getElementById("navActions").innerHTML=`
+  <button class="btn gray" onclick="go('profile',${u.id})">
+   ${escape(u.username)}
+  </button>
+  <button class="btn gray" onclick="logout()">خروج</button>
+ `;
+
+ document.getElementById("bottom").innerHTML=`
+ <div class="bottom-inner">
+  <button onclick="go('feed')">🏠<small>الرئيسية</small></button>
+  <button onclick="go('search')">🔎<small>بحث</small></button>
+  <button onclick="go('create')">➕<small>نشر</small></button>
+  <button onclick="go('notifications')">🔔<small>تنبيهات</small></button>
+  <button onclick="go('profile',${u.id})">👤<small>حسابي</small></button>
+ </div>`;
+}
+
+/* ================= AUTH ================= */
+
+function login(){
+ app.innerHTML=`
+ <div class="auth">
+  <h1>Lab<span style="color:#06b6d4">Gram</span></h1>
+  <p style="text-align:center;color:#64748b">
+   مجتمع المختبرات والمهنيين الصحيين
+  </p>
+
+  <input id="loginUser" placeholder="اسم المستخدم">
+  <input id="loginPass" type="password" placeholder="كلمة المرور">
+
+  <div class="error" id="err"></div>
+
+  <button class="btn" onclick="doLogin()">تسجيل الدخول</button>
+
+  <p style="text-align:center;margin-top:20px">
+   ليس لديك حساب؟
+   <a onclick="go('register')" style="color:#2563eb;cursor:pointer">
+    إنشاء حساب
+   </a>
+  </p>
+
+  <small style="color:#64748b">
+   Demo: lab_expert / 1234
+  </small>
+ </div>`;
+}
+
+function register(){
+ app.innerHTML=`
+ <div class="auth">
+  <h1>إنشاء حساب</h1>
+
+  <input id="regUser" placeholder="اسم المستخدم">
+  <input id="regPass" type="password" placeholder="كلمة المرور">
+  <input id="regBio" placeholder="نبذة قصيرة">
+
+  <select id="regCategory">
+   <option>Histopathology</option>
+   <option>Microbiology</option>
+   <option>Hematology</option>
+   <option>Cytology</option>
+   <option>Clinical Chemistry</option>
+   <option>Other</option>
+  </select>
+
+  <div class="error" id="err"></div>
+
+  <button class="btn" onclick="doRegister()">إنشاء الحساب</button>
+
+  <p style="text-align:center">
+   لديك حساب؟
+   <a onclick="go('login')" style="color:#2563eb;cursor:pointer">
+    تسجيل الدخول
+   </a>
+  </p>
+ </div>`;
+}
+
+function doLogin(){
+ let username=document.getElementById("loginUser").value.trim();
+ let password=document.getElementById("loginPass").value;
+
+ let u=db.users.find(x=>x.username.toLowerCase()===username.toLowerCase());
+
+ if(!u||u.password!==password){
+  document.getElementById("err").textContent="بيانات الدخول غير صحيحة";
+  return;
+ }
+
+ session={userId:u.id};
+ localStorage.setItem("LABGRAM_SESSION",JSON.stringify(session));
+ go("feed");
+}
+
+function doRegister(){
+ let username=document.getElementById("regUser").value.trim();
+ let password=document.getElementById("regPass").value;
+ let bio=document.getElementById("regBio").value.trim();
+
+ if(username.length<3||password.length<4){
+  document.getElementById("err").textContent=
+   "اسم المستخدم 3 أحرف على الأقل وكلمة المرور 4 أحرف";
+  return;
+ }
+
+ if(db.users.some(x=>x.username.toLowerCase()===username.toLowerCase())){
+  document.getElementById("err").textContent="اسم المستخدم مستخدم مسبقاً";
+  return;
+ }
+
+ let id=Math.max(0,...db.users.map(x=>x.id))+1;
+
+ db.users.push({
+  id,username,password,bio,
+  followers:[],following:[]
+ });
+
+ save();
+
+ session={userId:id};
+ localStorage.setItem("LABGRAM_SESSION",JSON.stringify(session));
+
+ go("feed");
+}
+
+function logout(){
+ session=null;
+ localStorage.removeItem("LABGRAM_SESSION");
+ go("login");
+}
+
+/* ================= CREATE ================= */
+
+let selectedImage="";
+
+function create(){
+ selectedImage="";
+
+ app.innerHTML=`
+ <div class="card create">
+  <h3>📸 نشر محتوى جديد</h3>
+
+  <select id="postCategory">
+   <option>Histopathology</option>
+   <option>Microbiology</option>
+   <option>Hematology</option>
+   <option>Cytology</option>
+   <option>Clinical Chemistry</option>
+   <option>Laboratory Quality</option>
+   <option>General</option>
+  </select>
+
+  <input type="file" id="file" accept="image/*">
+
+  <img id="preview" class="preview">
+
+  <textarea id="caption"
+   placeholder="شارك معلومة، حالة تعليمية أو تجربة مخبرية..."
+   maxlength="1000"></textarea>
+
+  <button class="btn" onclick="publish()">نشر</button>
+ </div>`;
+ 
+ document.getElementById("file").onchange=e=>{
+  let file=e.target.files[0];
+  if(!file)return;
+
+  let reader=new FileReader();
+
+  reader.onload=()=>{
+   selectedImage=reader.result;
+   let p=document.getElementById("preview");
+   p.src=selectedImage;
+   p.style.display="block";
+  };
+
+  reader.readAsDataURL(file);
+ };
+}
+
+function publish(){
+ if(!selectedImage){
+  alert("اختر صورة أولاً");
+  return;
+ }
+
+ let post={
+  id:Math.max(0,...db.posts.map(x=>x.id))+1,
+  userId:current().id,
+  image:selectedImage,
+  caption:document.getElementById("caption").value.trim(),
+  category:document.getElementById("postCategory").value,
+  likes:[],
+  comments:[],
+  created:Date.now()
+ };
+
+ db.posts.unshift(post);
+ save();
+
+ go("feed");
+}
+
+/* ================= POST ================= */
+
+function postCard(p){
+ let u=user(p.userId);
+ if(!u)return"";
+
+ let me=current();
+ let liked=p.likes.includes(me.id);
+
+ return`
+ <article class="card">
+
+  <div class="post-head">
+
+   <div class="avatar">
+    ${escape(u.username.charAt(0).toUpperCase())}
+   </div>
+
+   <div>
+    <div class="user" onclick="go('profile',${u.id})">
+     ${escape(u.username)}
+    </div>
+    <div class="meta">${ago(p.created)}</div>
+   </div>
+
+   <span class="category">${escape(p.category)}</span>
+
+  </div>
+
+  <img class="post-image" src="${p.image}">
+
+  <div class="post-body">
+
+   <div class="actions">
+
+    <button class="action ${liked?"liked":""}"
+     onclick="toggleLike(${p.id})">
+     ${liked?"♥":"♡"} ${p.likes.length}
+    </button>
+
+    <button class="action"
+     onclick="focusComment(${p.id})">
+     💬 ${p.comments.length}
+    </button>
+
+    ${p.userId===me.id?
+    `<button class="action" onclick="deletePost(${p.id})">🗑️</button>`:""}
+
+   </div>
+
+   ${p.caption?
+   `<div class="caption">
+    <b>${escape(u.username)}</b>
+    ${escape(p.caption)}
+   </div>`:""}
+
+  </div>
+
+  <div class="comments">
+
+   ${p.comments.map(c=>{
+    let cu=user(c.userId);
+    return`
+    <div class="comment">
+     <b>${escape(cu?.username||"User")}</b>
+     ${escape(c.text)}
+    </div>`;
+   }).join("")}
+
+   <form class="comment-form"
+    onsubmit="addComment(event,${p.id})">
+
+    <input id="comment-${p.id}"
+     placeholder="أضف تعليقاً...">
+
+    <button>نشر</button>
+   </form>
+
+  </div>
+
+ </article>`;
+}
+
+function feed(){
+ let posts=[...db.posts].sort((a,b)=>b.created-a.created);
+
+ app.innerHTML=`
+ <div class="card create">
+  <b>🧪 مجتمع المختبرات</b>
+  <p style="color:#64748b;margin-bottom:12px">
+   شارك المعرفة والخبرات مع المهنيين حول العالم.
+  </p>
+  <button class="btn" onclick="go('create')">+ نشر محتوى</button>
+ </div>
+
+ ${posts.length?
+ posts.map(postCard).join(""):
+ `<div class="empty">لا توجد منشورات بعد.</div>`}
+ `;
+}
+
+function toggleLike(id){
+ let p=db.posts.find(x=>x.id===id);
+ let i=p.likes.indexOf(current().id);
+
+ if(i<0){
+  p.likes.push(current().id);
+
+  if(p.userId!==current().id){
+   db.notifications.push({
+    id:Date.now(),
+    userId:p.userId,
+    text:`${current().username} أعجب بمنشورك`,
+    created:Date.now()
+   });
+  }
+ }else{
+  p.likes.splice(i,1);
+ }
+
+ save();
+ render();
+}
+
+function addComment(e,id){
+ e.preventDefault();
+
+ let input=document.getElementById("comment-"+id);
+ let text=input.value.trim();
+
+ if(!text)return;
+
+ let p=db.posts.find(x=>x.id===id);
+
+ p.comments.push({
+  userId:current().id,
+  text
+ });
+
+ if(p.userId!==current().id){
+  db.notifications.push({
+   id:Date.now(),
+   userId:p.userId,
+   text:`${current().username} علّق على منشورك`,
+   created:Date.now()
+  });
+ }
+
+ save();
+ render();
+}
+
+function focusComment(id){
+ let el=document.getElementById("comment-"+id);
+ if(el){
+  el.focus();
+ }else{
+  render();
+  setTimeout(()=>{
+   document.getElementById("comment-"+id)?.focus();
+  },50);
+ }
+}
+
+function deletePost(id){
+ if(!confirm("حذف المنشور؟"))return;
+
+ db.posts=db.posts.filter(x=>x.id!==id);
+ save();
+ render();
+}
+
+/* ================= SEARCH ================= */
+
+function search(){
+ app.innerHTML=`
+ <div class="search-box">
+  <input id="search"
+   placeholder="🔎 ابحث عن مختص أو مستخدم..."
+   oninput="searchUsers()">
+ </div>
+
+ <div id="results"></div>
+ `;
+
+ searchUsers();
+}
+
+function searchUsers(){
+ let q=(document.getElementById("search")?.value||"").toLowerCase();
+
+ let results=db.users.filter(x=>
+  x.username.toLowerCase().includes(q)||
+  x.bio.toLowerCase().includes(q)
+ );
+
+ document.getElementById("results").innerHTML=
+ results.map(u=>`
+
+ <div class="user-result">
+
+  <div class="avatar">
+   ${escape(u.username[0].toUpperCase())}
+  </div>
+
+  <div>
+   <b>${escape(u.username)}</b>
+   <div class="meta">${escape(u.bio)}</div>
+  </div>
+
+  <button class="btn gray"
+   onclick="go('profile',${u.id})">
+   عرض
+  </button>
+
+ </div>`).join("");
+}
+
+/* ================= PROFILE ================= */
+
+function profile(id){
+ let p=user(id);
+
+ if(!p){
+  app.innerHTML=`<div class="empty">المستخدم غير موجود</div>`;
+  return;
+ }
+
+ let me=current();
+ let mine=me.id===p.id;
+ let following=p.followers.includes(me.id);
+
+ let posts=db.posts.filter(x=>x.userId===p.id);
+
+ app.innerHTML=`
+
+ <div class="profile">
+
+  <div class="profile-top">
+
+   <div class="big-avatar">
+    ${escape(p.username[0].toUpperCase())}
+   </div>
+
+   <div style="flex:1">
+
+    <h2 style="margin:0">
+     ${escape(p.username)}
+    </h2>
+
+    <div class="stats">
+
+     <div>
+      <b>${posts.length}</b>
+      منشورات
+     </div>
+
+     <div>
+      <b>${p.followers.length}</b>
+      متابعين
+     </div>
+
+     <div>
+      <b>${p.following.length}</b>
+      يتابع
+     </div>
+
+    </div>
+
+   </div>
+
+  </div>
+
+  <div class="bio">
+   ${escape(p.bio||"")}
+  </div>
+
+  ${!mine?
+  `<button class="btn ${following?"gray":""}"
+   style="margin-top:12px"
+   onclick="toggleFollow(${p.id})">
+   ${following?"متابَع":"متابعة"}
+  </button>`:""}
+
+ </div>
+
+ <h3>منشورات ${escape(p.username)}</h3>
+
+ <div class="grid">
+
+ ${posts.map(x=>
+  `<img src="${x.image}" onclick="openPost(${x.id})">`
+ ).join("")}
+
+ </div>
+ `;
+}
+
+function toggleFollow(id){
+ let target=user(id);
+ let me=current();
+
+ let i=target.followers.indexOf(me.id);
+
+ if(i<0){
+  target.followers.push(me.id);
+  me.following.push(target.id);
+
+  db.notifications.push({
+   id:Date.now(),
+   userId:target.id,
+   text:`${me.username} بدأ بمتابعتك`,
+   created:Date.now()
+  });
+
+ }else{
+  target.followers.splice(i,1);
+  me.following=me.following.filter(x=>x!==target.id);
+ }
+
+ save();
+ profile(id);
+}
+
+function openPost(id){
+ let p=db.posts.find(x=>x.id===id);
+
+ app.innerHTML=postCard(p);
+}
+
+/* ================= NOTIFICATIONS ================= */
+
+function notifications(){
+ let me=current();
+
+ let n=db.notifications
+  .filter(x=>x.userId===me.id)
+  .sort((a,b)=>b.created-a.created);
+
+ app.innerHTML=`
+ <h2>🔔 التنبيهات</h2>
+
+ ${n.length?
+ n.map(x=>`
+  <div class="notification">
+   ${escape(x.text)}
+   <div class="meta">${ago(x.created)}</div>
+  </div>
+ `).join(""):
+ `<div class="empty">لا توجد تنبيهات.</div>`}
+ `;
+}
+
+/* ================= RENDER ================= */
+
+function render(){
+ renderNav();
+
+ if(!current()){
+  if(route==="register")register();
+  else login();
+  return;
+ }
+
+ if(route==="feed")feed();
+ else if(route==="create")create();
+ else if(route==="search")search();
+ else if(route==="profile")profile(param);
+ else if(route==="notifications")notifications();
+ else feed();
+}
+
+render();
+</script>
+
+</body>
+  </html>
